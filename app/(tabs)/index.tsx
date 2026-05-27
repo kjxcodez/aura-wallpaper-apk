@@ -1,98 +1,139 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { useRouter } from "expo-router";
+import React from "react";
+import { Platform, ScrollView, StatusBar, Text, View } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { BottomCTA } from "@/components/home/BottomCTA";
+import { DailyDropCard } from "@/components/home/DailyDropCard";
+import { QuickGenerateBar } from "@/components/home/QuickGenerateBar";
+import { StatsBar } from "@/components/home/StatsBar";
+import { StylePresets } from "@/components/home/StylePresets";
+import { TrendingGrid } from "@/components/home/TrendingGrid";
+import { AuraHeader } from "@/components/shared/AuraHeader";
+import { OrbBackground } from "@/components/shared/OrbBackground";
+import { SectionHeader } from "@/components/shared/SectionHeader";
+import { DAILY_DROPS } from "@/constants/CuratedWallpapers";
+import type { StylePreset } from "@/constants/StylePresets";
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const router = useRouter();
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  const todayIndex = new Date().getDate() % DAILY_DROPS.length;
+  const dailyDrop = DAILY_DROPS[todayIndex];
+
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+
+  const handleGenerate = (prompt: string) => {
+    router.push({ pathname: "/(tabs)/generate", params: { prompt } });
+  };
+
+  const handlePreset = (preset: StylePreset) => {
+    router.push({
+      pathname: "/(tabs)/generate",
+      params: { preset: preset.id },
+    });
+  };
+
+  const handleWallpaper = (item: { prompt: string; seed: number }) => {
+    router.push({
+      pathname: "/wallpaper/[id]",
+      params: { id: item.seed.toString(), prompt: item.prompt },
+    });
+  };
+
+  const handleDailyDrop = () => {
+    router.push({
+      pathname: "/wallpaper/[id]",
+      params: { id: `daily-${todayIndex}`, prompt: dailyDrop.prompt },
+    });
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: "#080810" }}>
+      <StatusBar barStyle="light-content" backgroundColor="#080810" />
+      <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
+        <OrbBackground />
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: 120 }}
+        >
+          <AuraHeader />
+
+          <Animated.View
+            entering={FadeInDown.duration(500).delay(150)}
+            style={{ paddingHorizontal: 24, marginBottom: 20 }}
+          >
+            <Text style={{ fontSize: 13, color: "#6B6B8A", marginBottom: 2 }}>
+              {greeting}
+            </Text>
+            <Text
+              style={{
+                fontSize: 28,
+                fontWeight: "800",
+                color: "#F0EEF8",
+                letterSpacing: -0.8,
+                lineHeight: 34,
+                fontFamily: Platform.OS === "ios" ? "Georgia" : "serif",
+              }}
+            >
+              Your wall,{"\n"}your world.
+            </Text>
+          </Animated.View>
+
+          <View style={{ marginBottom: 28 }}>
+            <QuickGenerateBar onGenerate={handleGenerate} />
+          </View>
+
+          <View style={{ marginBottom: 32 }}>
+            <StatsBar />
+          </View>
+
+          <View style={{ marginBottom: 32 }}>
+            <SectionHeader
+              title="Today's Drop"
+              subtitle={new Date().toLocaleDateString("en-US", {
+                weekday: "long",
+                month: "long",
+                day: "numeric",
+              })}
+              actionLabel="View all →"
+              onAction={() => router.push("/(tabs)/gallery")}
+              delay={200}
+            />
+            <DailyDropCard
+              title={dailyDrop.title}
+              prompt={dailyDrop.prompt}
+              seed={dailyDrop.seed}
+              onPress={handleDailyDrop}
+            />
+          </View>
+
+          <View style={{ marginBottom: 32 }}>
+            <SectionHeader
+              title="Browse by Style"
+              subtitle="Tap to generate in this style"
+              delay={350}
+            />
+            <StylePresets onPress={handlePreset} />
+          </View>
+
+          <View style={{ marginBottom: 24 }}>
+            <SectionHeader
+              title="Trending"
+              subtitle="Popular wallpapers right now"
+              actionLabel="Gallery →"
+              onAction={() => router.push("/(tabs)/gallery")}
+              delay={500}
+            />
+            <TrendingGrid onPress={handleWallpaper} />
+          </View>
+
+          <BottomCTA onPress={() => router.push("/(tabs)/generate")} />
+        </ScrollView>
+      </SafeAreaView>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
-});

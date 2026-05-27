@@ -1,24 +1,86 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import 'react-native-reanimated';
-
-import { useColorScheme } from '@/hooks/use-color-scheme';
-
-export const unstable_settings = {
-  anchor: '(tabs)',
-};
+import "@/global.css";
+import {
+  registerForPushNotificationsAsync,
+  scheduleDailyDropNotification,
+} from "@/services/notifications";
+import * as Notifications from "expo-notifications";
+import { useRouter } from "expo-router";
+import { Stack } from "expo-router";
+import * as Updates from "expo-updates";
+import { useEffect } from "react";
+import { Platform, StatusBar } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  const router = useRouter();
+
+  useEffect(() => {
+    registerForPushNotificationsAsync();
+    scheduleDailyDropNotification();
+
+    // Check for OTA updates in production
+    if (!__DEV__) {
+      Updates.checkForUpdateAsync()
+        .then((update) => {
+          if (update.isAvailable) {
+            return Updates.fetchUpdateAsync().then(() => Updates.reloadAsync());
+          }
+        })
+        .catch((e) => console.log("Update check failed:", e));
+    }
+  }, []);
+
+  useEffect(() => {
+    const sub = Notifications.addNotificationResponseReceivedListener(
+      (response) => {
+        const data = response.notification.request.content.data as Record<
+          string,
+          string
+        >;
+        if (!data?.screen) return;
+
+        if (data.screen === "gallery") {
+          router.push("/(tabs)/gallery");
+        } else if (data.screen === "favorites") {
+          router.push("/(tabs)/favorites");
+        } else if (data.screen === "wallpaper" && data.id) {
+          router.push({
+            pathname: "/wallpaper/[id]",
+            params: {
+              id: data.id,
+              prompt: data.prompt || "",
+              seed: data.seed || "0",
+            },
+          });
+        }
+      },
+    );
+
+    return () => sub.remove();
+  }, [router]);
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
-      </Stack>
-      <StatusBar style="auto" />
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <StatusBar barStyle="light-content" backgroundColor="#080810" />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: "#080810" },
+            animation: "fade_from_bottom",
+          }}
+        >
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="wallpaper/[id]"
+            options={{
+              presentation: "modal",
+              animation: "slide_from_bottom",
+            }}
+          />
+        </Stack>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
